@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Günlük">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f1115">
+<title>Günlük</title>
+<style>
+  :root {
+    --bg: #0f1115; --surface: #181b22; --surface2: #20242d; --line: #2a2f3a;
+    --text: #e6e8ee; --muted: #8b92a3;
+    --trunk: #8b5a2b;      /* ağaç gövdesi kahvesi: çizgiler, düğmeler */
+    --accent: #b98350;     /* aynı kahvenin açığı: koyu zeminde okunan yazılar */
+    --danger: #ff6b6b;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  button { touch-action: manipulation; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { min-height: 100vh; padding-bottom: 160px; }
+  [hidden] { display: none !important; }
+
+  header { position: sticky; top: 0; z-index: 5; background: rgba(15,17,21,.94);
+    backdrop-filter: blur(8px); padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 12px; border-bottom: 1px solid var(--line); }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; min-height: 36px; }
+  .lt { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: .2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #back { border: 0; background: transparent; color: var(--accent); font-size: 32px; line-height: 1; padding: 0 8px 4px 0; }
+  #status { font-size: 12px; color: var(--muted); flex: none; margin-left: 8px; }
+  #bk { border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 15px; padding: 6px 0 6px 12px; flex: none; }
+  #editPerson { border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 15px; padding: 6px 0 6px 10px; flex: none; }
+  .search { position: relative; margin-top: 6px; }
+  .search input { width: 100%; padding: 12px 40px 12px 40px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; outline: none; }
+  .search input:focus { border-color: var(--trunk); }
+  .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+  #clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px;
+    border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 20px; display: none; }
+  #info { margin-top: 6px; font-size: 13px; color: var(--muted); min-height: 18px; }
+
+  main { padding: 6px 16px; max-width: 720px; margin: 0 auto; }
+  .day { margin: 22px 0 8px; font-size: 13px; font-weight: 600; color: var(--accent);
+    text-transform: uppercase; letter-spacing: .6px; }
+  .day small { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; margin-left: 6px; }
+  .entry { background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    padding: 12px 14px; margin-bottom: 10px; cursor: pointer; }
+  .entry:active { background: var(--surface2); }
+  .entry .head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .entry .title { font-weight: 600; overflow-wrap: anywhere; }
+  .entry .title.dim { color: var(--muted); font-weight: 400; font-style: italic; }
+  .entry .time { font-size: 12px; color: var(--muted); flex: none; }
+  .entry .snip { margin-top: 6px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap; }
+  .entry .when { font-size: 12px; color: var(--accent); margin-bottom: 4px; }
+  .entry .sent { overflow-wrap: anywhere; white-space: pre-wrap; }
+  mark { background: #f5c542; color: #1a1a1a; border-radius: 3px; padding: 0 1px; }
+  .empty { text-align: center; color: var(--muted); margin: 70px 20px; }
+  .empty b { display: block; font-size: 18px; color: var(--text); margin-bottom: 6px; }
+
+  .person { display: flex; justify-content: space-between; align-items: center; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 10px; cursor: pointer; }
+  .person:active { background: var(--surface2); }
+  .person .n { font-weight: 600; overflow-wrap: anywhere; }
+  .person .c { font-size: 13px; color: var(--muted); flex: none; margin-left: 10px; }
+
+  #fab { position: fixed; right: 18px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); width: 60px; height: 60px;
+    border-radius: 50%; border: 0; background: var(--trunk); color: #fff; font-size: 32px; line-height: 1;
+    box-shadow: 0 6px 20px rgba(0,0,0,.5); z-index: 6; }
+  #fab:active { transform: scale(.95); }
+
+  #tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; display: flex; background: #12151b;
+    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  #tabs button { flex: 1; padding: 16px 8px; border: 0; background: transparent; color: var(--muted);
+    font: inherit; font-weight: 600; border-top: 3px solid transparent; margin-top: -1px; }
+  #tabs button.on { color: var(--accent); border-top-color: var(--trunk); }
+
+  /* pencereler */
+  .wrap { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 20; display: none; background: rgba(0,0,0,.6); }
+  .wrap.open { display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { width: 100%; max-width: 720px; max-height: 96%; display: flex; flex-direction: column; background: var(--surface);
+    border-radius: 20px 20px 0 0; border: 1px solid var(--line); border-bottom: 0; }
+  .bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; border-bottom: 1px solid var(--line); flex: none; }
+  .bar .ttl { font-weight: 600; }
+  .tb { border: 0; background: transparent; color: var(--muted); font: inherit; padding: 12px 14px; min-height: 44px; }
+  .tb.strong { color: var(--accent); font-weight: 700; }
+  .sbody { padding: 14px 16px 18px; overflow: auto; -webkit-overflow-scrolling: touch; }
+  .row { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .row .grow { flex: 1; color: var(--muted); font-size: 14px; }
+  input[type=date], input.txt { padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); font: inherit; outline: none; }
+  input[type=date] { background: var(--surface2); padding: 9px 10px; }
+  input.txt { width: 100%; margin-bottom: 10px; }
+  input.txt:focus, textarea:focus { border-color: var(--trunk); }
+  #title { font-weight: 600; }
+  textarea { width: 100%; min-height: 150px; height: 28vh; resize: vertical; padding: 12px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; outline: none; }
+  .seg { display: flex; gap: 8px; margin-bottom: 4px; }
+  .seg button { flex: 1; padding: 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg);
+    color: var(--muted); font: inherit; font-weight: 600; }
+  .seg button.on { border-color: var(--trunk); color: var(--accent); background: var(--surface2); }
+  .btns { display: flex; gap: 10px; margin-top: 14px; }
+  .b { flex: 1; padding: 13px; border-radius: 12px; border: 1px solid var(--line); text-align: center;
+    background: var(--surface2); color: var(--text); font: inherit; font-weight: 600; display: block; }
+  .b.danger { color: var(--danger); }
+  .b.danger.sure { background: var(--danger); color: #1a0505; border-color: var(--danger); }
+  .hint { font-size: 13px; color: var(--muted); margin: 8px 2px 0; }
+
+  /* medya */
+  .media { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 4px; }
+  .addtile { aspect-ratio: 1; border-radius: 10px; border: 1px dashed var(--trunk); background: var(--bg); color: var(--accent);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; cursor: pointer; }
+  .addtile:active { background: var(--surface2); }
+  .thumb { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #000; border: 1px solid var(--line); cursor: pointer; }
+  .thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .thumb .rm { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; border: 0;
+    background: rgba(0,0,0,.7); color: #fff; font-size: 18px; line-height: 1; padding: 0; }
+  .thumb .bd { position: absolute; left: 4px; bottom: 4px; font-size: 10px; padding: 1px 6px; border-radius: 8px;
+    background: rgba(0,0,0,.7); color: #e8c9a5; }
+  .thumb.vid::after { content: ""; position: absolute; left: 50%; top: 50%; margin: -14px 0 0 -9px;
+    border-style: solid; border-width: 14px 0 14px 22px; border-color: transparent transparent transparent rgba(255,255,255,.85); pointer-events: none; }
+  #lb { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.95); display: none; align-items: center; justify-content: center; }
+  #lb.open { display: flex; }
+  #lb img, #lb video { max-width: 100%; max-height: 100%; }
+  #lbClose { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; border: 0;
+    background: rgba(255,255,255,.18); color: #fff; font-size: 26px; line-height: 1; }
+  #toast { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 50;
+    background: #2b2f3a; color: var(--text); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: 90%;
+    box-shadow: 0 6px 20px rgba(0,0,0,.5); display: none; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="lt"><button id="back" hidden aria-label="Geri">‹</button><h1 id="h1">Günlük</h1></div>
+    <div style="display:flex;align-items:center"><span id="status"></span><button id="bk">Yedek</button><button id="editPerson" hidden>Düzenle</button></div>
+  </div>
+  <div class="search" id="searchBox">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+    <input id="q" type="search" placeholder="Günlüklerde ara…" autocomplete="off" enterkeyhint="search">
+    <button id="clear" aria-label="Aramayı temizle">×</button>
+  </div>
+  <div id="info"></div>
+</header>
+
+<main id="list"></main>
+
+<button id="fab" aria-label="Ekle">+</button>
+
+<nav id="tabs">
+  <button data-tab="j" class="on">Günlük</button>
+  <button data-tab="p">Kişi ve Nesne</button>
+</nav>
+
+<!-- yazı penceresi -->
+<div class="wrap" id="eWrap">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="bar">
+      <button class="tb" id="eCancel">Vazgeç</button>
+      <span class="ttl" id="eHead">Yeni yazı</span>
+      <button class="tb strong" id="eSave">Kaydet</button>
+    </div>
+    <div class="sbody">
+      <div class="row"><span class="grow">Tarih</span><input type="date" id="date"></div>
+      <input class="txt" id="title" type="text" placeholder="Günün başlığı" maxlength="120" autocomplete="off">
+      <textarea id="text" placeholder="Bugün neler oldu?"></textarea>
+      <div class="media" id="mediaBox"></div>
+      <input type="file" id="file" accept="image/*,video/*" multiple hidden>
+      <div class="btns"><button class="b danger" id="eDel" style="display:none">Yazıyı sil</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- kişi / nesne penceresi -->
+<div class="wrap" id="pWrap">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="bar">
+      <button class="tb" id="pCancel">Vazgeç</button>
+      <span class="ttl" id="pHead">Yeni kişi / nesne</span>
+      <button class="tb strong" id="pSave">Kaydet</button>
+    </div>
+    <div class="sbody">
+      <input class="txt" id="pName" type="text" placeholder="Adı (yazılarında geçtiği gibi)" maxlength="60" autocomplete="off">
+      <div class="seg"><button data-kind="kişi" class="on">Kişi</button><button data-kind="nesne">Nesne</button></div>
+      <p class="hint">Yazılarında bu adın geçtiği cümleler, ekleri de dahil (Ali'nin, Ali'ye…) otomatik toplanır.</p>
+      <div class="btns"><button class="b danger" id="pDel" style="display:none">Sil</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- yedek penceresi -->
+<div class="wrap" id="bWrap">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="bar">
+      <button class="tb" id="bClose">Kapat</button>
+      <span class="ttl">Yedek</span>
+      <span style="width:70px"></span>
+    </div>
+    <div class="sbody">
+      <p class="hint" id="bInfo" style="margin-top:0"></p>
+      <p class="hint">Yazıların bu telefonda saklanıyor. Telefonu sıfırlarsan ya da tarayıcı verisini silersen kaybolur. Arada bir yedek al.</p>
+      <div class="btns"><button class="b" id="bFile">Yedek dosyası indir (medya dahil)</button></div>
+      <div class="btns"><button class="b" id="bCopy">Yazıları kopyala (medyasız)</button></div>
+      <p class="hint" style="margin-top:20px">Geri yükle / içe aktar (mevcut yazıların silinmez, yedektekiler eklenir):</p>
+      <textarea id="bText" placeholder="Kopyaladığın yedek metnini buraya yapıştır" style="min-height:90px;height:90px"></textarea>
+      <div class="btns"><button class="b" id="bImport">Yapıştırılan metni içe aktar</button></div>
+      <div class="btns"><label class="b">Yedek dosyasından geri yükle<input type="file" id="bPick" accept=".json,application/json" hidden></label></div>
+    </div>
+  </div>
+</div>
+
+<div id="lb"><button id="lbClose" aria-label="Kapat">×</button></div>
+<div id="toast"></div>
+
+<script>
+(function () {
+  var LS_KEY = "gunluk-v2", LS_OLD = "gunluk-v1";
+  var MAX_BYTES = 500 * 1024 * 1024;
+  var entries = [];   // {id, date, time, title, text, media:[{id, kind, name, aid, url}]}
+  var people = [];    // {id, name, kind}
+  var deleted = [];   // silinen kayıtların kimlikleri (birleştirirken geri gelmesinler)
+    var tab = "j", openPersonId = null, editingId = null, editingPid = null, pKind = "kişi";
+  var draft = [], added = {};
+    var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------- yardımcılar ---------- */
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function todayStr() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function nowTime() { var d = new Date(); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function parseDate(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function longDate(s) {
+    return new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "long" }).format(parseDate(s));
+  }
+  function shortDate(s) {
+    return new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric" }).format(parseDate(s));
+  }
+  function relDay(s) {
+    if (s === todayStr()) return "Bugün";
+    var y = new Date(); y.setDate(y.getDate() - 1);
+    if (s === y.getFullYear() + "-" + pad(y.getMonth() + 1) + "-" + pad(y.getDate())) return "Dün";
+    return "";
+  }
+  var MAP = { "ı": "i", "ş": "s", "ğ": "g", "ç": "c", "ö": "o", "ü": "u", "â": "a", "î": "i", "û": "u" };
+  function fold(s) {
+    var out = s.toLocaleLowerCase("tr-TR").replace(/[ışğçöüâîû]/g, function (c) { return MAP[c]; });
+    return out.length === s.length ? out : s.toLowerCase();
+  }
+  function tokens(q) { return fold(q).split(/\s+/).filter(Boolean); }
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function isLetter(ch) { return !!ch && /[\p{L}\p{N}]/u.test(ch); }
+  function entryTitle(e) {
+    if (e.title && e.title.trim()) return { t: e.title.trim(), dim: false };
+    var first = (e.text || "").trim().split("\n")[0];
+    return { t: first.length > 50 ? first.slice(0, 50) + "…" : (first || "Başlıksız"), dim: true };
+  }
+  function chrono() {
+    return entries.slice().sort(function (a, b) {
+      return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.time || "").localeCompare(b.time || "");
+    });
+  }
+  var toastTimer;
+  function toast(msg) {
+    var t = $("toast"); t.textContent = msg; t.style.display = "block";
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.style.display = "none"; }, 3200);
+  }
+  function safeUrl(u) { return typeof u === "string" && (u.indexOf("https://") === 0 || u.indexOf("/_blob/") === 0) ? u : ""; }
+
+  /* ---------- yerel medya deposu (IndexedDB) ---------- */
+  var memBlobs = {}, urlCache = {}, idbP = null;
+  function getIdb() {
+    if (!idbP) idbP = new Promise(function (res) {
+      try {
+        var r = indexedDB.open("gunluk-media", 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore("m"); };
+        r.onsuccess = function () { res(r.result); };
+        r.onerror = function () { res(null); };
+      } catch (e) { res(null); }
+    });
+    return idbP;
+  }
+  function idbReq(mode, fn) {
+    return getIdb().then(function (d) {
+      if (!d) return { none: true };
+      return new Promise(function (res) {
+        try {
+          var tx = d.transaction("m", mode), req = fn(tx.objectStore("m"));
+          tx.oncomplete = function () { res({ ok: true, v: req && req.result }); };
+          tx.onerror = tx.onabort = function () { res({ none: true }); };
+        } catch (e) { res({ none: true }); }
+      });
+    });
+  }
+  async function blobPut(id, b) { var r = await idbReq("readwrite", function (s) { return s.put(b, id); }); if (r.none) memBlobs[id] = b; }
+  async function blobGet(id) {
+    if (memBlobs[id]) return memBlobs[id];
+    var r = await idbReq("readonly", function (s) { return s.get(id); });
+    return r.ok && r.v ? r.v : null;
+  }
+  async function blobDel(id) { delete memBlobs[id]; await idbReq("readwrite", function (s) { return s.delete(id); }); }
+  async function ensureUrl(m) {
+    if (urlCache[m.id]) return;
+    var b = await blobGet(m.id);
+    if (b) urlCache[m.id] = URL.createObjectURL(b);
+  }
+  function mediaSrc(m) { return urlCache[m.id] || safeUrl(m.url); }
+  function dropMedia(m) {
+    blobDel(m.id);
+    if (urlCache[m.id]) { try { URL.revokeObjectURL(urlCache[m.id]); } catch (e) {} delete urlCache[m.id]; }
+  }
+
+  /* ---------- kayıt (yalnızca bu telefonda) ---------- */
+  function setStatus(t) { $("status").textContent = t; }
+  function cleanEntries(arr) {
+    return (Array.isArray(arr) ? arr : []).filter(function (e) {
+      return e && typeof e.id === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && typeof e.text === "string";
+    }).map(function (e) {
+      return { id: e.id, date: e.date, time: typeof e.time === "string" ? e.time : "", title: typeof e.title === "string" ? e.title : "", text: e.text,
+        media: (Array.isArray(e.media) ? e.media : []).filter(function (m) { return m && typeof m.id === "string"; })
+          .map(function (m) { return { id: m.id, kind: m.kind === "video" ? "video" : "image", name: typeof m.name === "string" ? m.name : "" }; }) };
+    });
+  }
+  function cleanPeople(arr) {
+    return (Array.isArray(arr) ? arr : []).filter(function (p) { return p && typeof p.id === "string" && typeof p.name === "string"; })
+      .map(function (p) { return { id: p.id, name: p.name, kind: p.kind === "nesne" ? "nesne" : "kişi" }; });
+  }
+  function snapshot() { return { entries: entries, people: people, deleted: deleted }; }
+  function readLocal() {
+    try { var v = JSON.parse(localStorage.getItem(LS_KEY) || "null"); if (v && Array.isArray(v.entries)) return v; } catch (e) {}
+    return null;
+  }
+  function writeLocal() { try { localStorage.setItem(LS_KEY, JSON.stringify(snapshot())); } catch (e) {} }
+  var mainWrite = Promise.resolve();
+  function writeIdb() {                         // ikinci kopya: IndexedDB
+    var data = JSON.stringify(snapshot());
+    mainWrite = mainWrite.then(function () { return idbReq("readwrite", function (s) { return s.put(data, "__main__"); }); });
+  }
+  function persist() { writeLocal(); writeIdb(); setStatus("Kaydedildi ✓"); }
+  function mergeLists(baseArr, topArr, topWins, del) {
+    var map = {}, order = [];
+    baseArr.forEach(function (x) { if (x && !del[x.id]) { map[x.id] = x; order.push(x.id); } });
+    topArr.forEach(function (x) {
+      if (!x || del[x.id]) return;
+      if (!(x.id in map)) { map[x.id] = x; order.push(x.id); } else if (topWins) map[x.id] = x;
+    });
+    return order.map(function (id) { return map[id]; });
+  }
+  function mergeIn(inc, topWins) {
+    var del = {};
+    deleted.concat(inc.deleted || []).forEach(function (id) { del[id] = 1; });
+    deleted = Object.keys(del);
+    entries = mergeLists(entries, cleanEntries(inc.entries), topWins, del);
+    people = mergeLists(people, cleanPeople(inc.people), topWins, del);
+  }
+  async function loadIdbCopy() {                // localStorage silinmişse IndexedDB'deki kopyadan geri getir
+    var r = await idbReq("readonly", function (s) { return s.get("__main__"); });
+    if (!r.ok || !r.v) return;
+    try {
+      var d = JSON.parse(r.v), before = entries.length + people.length;
+      mergeIn(d, false);
+      if (entries.length + people.length !== before) { writeLocal(); render(); }
+    } catch (e) {}
+  }
+
+  /* ---------- yedek ---------- */
+  function toDataUrl(b) { return new Promise(function (res) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { res(null); }; r.readAsDataURL(b); }); }
+  function dataUrlToBlob(u) {
+    var i = u.indexOf(","), type = (u.slice(0, i).match(/data:([^;,]+)/) || [])[1] || "";
+    var bin = atob(u.slice(i + 1)), arr = new Uint8Array(bin.length);
+    for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+    return new Blob([arr], { type: type });
+  }
+  function textBackup() {
+    return JSON.stringify({ app: "gunluk", v: 1, entries: entries.map(function (e) { return Object.assign({}, e, { media: [] }); }), people: people, deleted: deleted });
+  }
+  async function fileBackup() {
+    var media = {};
+    for (var i = 0; i < entries.length; i++) {
+      var ms = entries[i].media || [];
+      for (var j = 0; j < ms.length; j++) {
+        var b = await blobGet(ms[j].id);
+        if (b) { var u = await toDataUrl(b); if (u) media[ms[j].id] = { name: ms[j].name, data: u }; }
+      }
+    }
+    return JSON.stringify({ app: "gunluk", v: 1, entries: entries, people: people, deleted: deleted, media: media });
+  }
+  function download(name, text) {
+    var blob = new Blob([text], { type: "application/json" }), u = URL.createObjectURL(blob);
+    var a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 5000);
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+    try {
+      var t = document.createElement("textarea"); t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select(); var ok = document.execCommand("copy"); t.remove(); return ok;
+    } catch (e) { return false; }
+  }
+  async function importBackup(text) {
+    var d;
+    try { d = JSON.parse(text); } catch (e) { toast("Bu metin geçerli bir yedek değil"); return; }
+    if (!d || !Array.isArray(d.entries)) { toast("Bu metin geçerli bir yedek değil"); return; }
+    var have = {}, mediaMap = d.media && typeof d.media === "object" ? d.media : {};
+    for (var id in mediaMap) {
+      try { if (mediaMap[id] && typeof mediaMap[id].data === "string") { await blobPut(id, dataUrlToBlob(mediaMap[id].data)); have[id] = true; } } catch (e) {}
+    }
+    var inc = { entries: cleanEntries(d.entries).map(function (e) { e.media = e.media.filter(function (m) { return have[m.id]; }); return e; }),
+      people: d.people, deleted: Array.isArray(d.deleted) ? d.deleted.filter(function (x) { return typeof x === "string"; }) : [] };
+    var n0 = entries.length, p0 = people.length;
+    mergeIn(inc, true);
+    persist(); render();
+    $("bText").value = "";
+    toast("İçe aktarıldı: " + (entries.length - n0) + " yazı, " + (people.length - p0) + " kişi/nesne eklendi");
+    refreshBackupInfo();
+  }
+  function refreshBackupInfo() {
+    var mc = 0; entries.forEach(function (e) { mc += (e.media || []).length; });
+    $("bInfo").textContent = entries.length + " yazı · " + people.length + " kişi/nesne · " + mc + " medya";
+  }
+  function openBackup() { refreshBackupInfo(); $("bWrap").classList.add("open"); fitWraps(); }
+  function closeBackup() { $("bWrap").classList.remove("open"); }
+
+  /* ---------- vurgulama ---------- */
+  function appendRanges(el, text, ranges) {
+    if (!ranges.length) { el.textContent = text; return; }
+    ranges.sort(function (a, b) { return a[0] - b[0]; });
+    var merged = [];
+    ranges.forEach(function (r) {
+      var last = merged[merged.length - 1];
+      if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]); else merged.push(r.slice());
+    });
+    var pos = 0;
+    merged.forEach(function (r) {
+      if (r[0] > pos) el.appendChild(document.createTextNode(text.slice(pos, r[0])));
+      var m = document.createElement("mark"); m.textContent = text.slice(r[0], r[1]); el.appendChild(m);
+      pos = r[1];
+    });
+    if (pos < text.length) el.appendChild(document.createTextNode(text.slice(pos)));
+  }
+  function tokenRanges(text, toks) {
+    var f = fold(text), ranges = [];
+    toks.forEach(function (t) {
+      var i = 0;
+      while ((i = f.indexOf(t, i)) !== -1) { ranges.push([i, i + t.length]); i += t.length; }
+    });
+    return ranges;
+  }
+  // ad kelimenin başında olmalı; sonunda en fazla 5 harflik ek olabilir (Ali'nin, Alinin, Aliye)
+  function nameRanges(text, name) {
+    var n = fold(name.trim()), f = fold(text), out = [];
+    if (!n) return out;
+    var i = 0;
+    while ((i = f.indexOf(n, i)) !== -1) {
+      var before = i === 0 ? "" : f.charAt(i - 1);
+      var j = i + n.length, run = 0;
+      while (j + run < f.length && isLetter(f.charAt(j + run))) run++;
+      if (!isLetter(before) && run <= 5) out.push([i, i + n.length]);
+      i += n.length;
+    }
+    return out;
+  }
+  function sentences(text) {
+    return (text.match(/[^.!?…\n]+[.!?…]*/g) || []).map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+  function personHits(p) {
+    var hits = [];
+    chrono().forEach(function (e) {
+      sentences(e.text || "").forEach(function (s) {
+        var r = nameRanges(s, p.name);
+        if (r.length) hits.push({ entry: e, sentence: s, ranges: r });
+      });
+    });
+    return hits;
+  }
+
+  /* ---------- çizim ---------- */
+  function emptyBox(list, big, small) {
+    var d = document.createElement("div"); d.className = "empty";
+    var b = document.createElement("b"); b.textContent = big; d.appendChild(b);
+    d.appendChild(document.createTextNode(small)); list.appendChild(d);
+  }
+  function render() {
+    var personView = tab === "p" && openPersonId;
+    var person = personView && people.filter(function (p) { return p.id === openPersonId; })[0];
+    if (personView && !person) { openPersonId = null; personView = false; }
+
+    document.querySelectorAll("#tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === tab); });
+    $("searchBox").hidden = tab !== "j";
+    $("back").hidden = !personView;
+    $("editPerson").hidden = !personView;
+    $("bk").hidden = !!personView;
+    $("h1").textContent = personView ? person.name : tab === "j" ? "Günlük" : "Kişi ve Nesne";
+    $("fab").hidden = !!personView;
+    $("fab").setAttribute("aria-label", tab === "j" ? "Yeni yazı" : "Yeni kişi veya nesne");
+
+    if (tab === "j") renderJournal();
+    else if (personView) renderPerson(person);
+    else renderPeople();
+  }
+
+  function renderJournal() {
+    var q = $("q").value.trim(), toks = tokens(q);
+    $("clear").style.display = q ? "block" : "none";
+    var shown = entries.filter(function (e) {
+      if (!toks.length) return true;
+      var f = fold((e.title || "") + "\n" + (e.text || ""));
+      return toks.every(function (t) { return f.indexOf(t) !== -1; });
+    }).sort(function (a, b) {
+      return a.date < b.date ? 1 : a.date > b.date ? -1 : (b.time || "").localeCompare(a.time || "");
+    });
+    $("info").textContent = toks.length
+      ? (shown.length ? shown.length + " yazıda bulundu" : "Sonuç yok")
+      : (entries.length ? entries.length + " yazı" : "");
+
+    var list = $("list"); list.textContent = "";
+    if (!shown.length) {
+      emptyBox(list, toks.length ? "Hiçbir yazıda geçmiyor" : "Henüz yazı yok",
+        toks.length ? "Başka bir kelime dene." : "Sağ alttaki + ile ilk günlüğünü yaz.");
+      return;
+    }
+    var lastDate = null;
+    shown.forEach(function (e) {
+      if (e.date !== lastDate) {
+        lastDate = e.date;
+        var h = document.createElement("div"); h.className = "day";
+        h.appendChild(document.createTextNode(longDate(e.date)));
+        var rel = relDay(e.date);
+        if (rel) { var s = document.createElement("small"); s.textContent = "· " + rel; h.appendChild(s); }
+        list.appendChild(h);
+      }
+      var c = document.createElement("div"); c.className = "entry";
+      var head = document.createElement("div"); head.className = "head";
+      var ti = entryTitle(e);
+      var t = document.createElement("div"); t.className = "title" + (ti.dim ? " dim" : "");
+      appendRanges(t, ti.t, toks.length ? tokenRanges(ti.t, toks) : []);
+      head.appendChild(t);
+      var meta = (e.time || "") + ((e.media && e.media.length) ? (e.time ? " · " : "") + e.media.length + " medya" : "");
+      if (meta) { var tm = document.createElement("div"); tm.className = "time"; tm.textContent = meta; head.appendChild(tm); }
+      c.appendChild(head);
+
+      if (toks.length && e.text) {          // aranan kelime içerikte geçiyorsa geçtiği yeri göster
+        var ranges = tokenRanges(e.text, toks);
+        if (ranges.length) {
+          ranges.sort(function (a, b) { return a[0] - b[0]; });
+          var a = Math.max(0, ranges[0][0] - 35), z = Math.min(e.text.length, ranges[0][0] + 110);
+          var piece = e.text.slice(a, z).replace(/\s*\n\s*/g, " ");
+          var sn = document.createElement("div"); sn.className = "snip";
+          sn.appendChild(document.createTextNode(a > 0 ? "…" : ""));
+          var span = document.createElement("span");
+          appendRanges(span, piece, tokenRanges(piece, toks));
+          sn.appendChild(span);
+          sn.appendChild(document.createTextNode(z < e.text.length ? "…" : ""));
+          c.appendChild(sn);
+        }
+      }
+      c.addEventListener("click", function () { openEntry(e.id); });
+      list.appendChild(c);
+    });
+  }
+
+  function renderPeople() {
+    $("info").textContent = people.length ? "Bir ada dokun: geçtiği cümleler tarih sırasıyla çıkar" : "";
+    var list = $("list"); list.textContent = "";
+    if (!people.length) {
+      emptyBox(list, "Henüz kişi veya nesne yok", "Sağ alttaki + ile ekle. Yazılarında geçen cümleler otomatik toplanır.");
+      return;
+    }
+    [["kişi", "Kişiler"], ["nesne", "Nesneler"]].forEach(function (g) {
+      var items = people.filter(function (p) { return (p.kind || "kişi") === g[0]; })
+        .sort(function (a, b) { return a.name.localeCompare(b.name, "tr"); });
+      if (!items.length) return;
+      var h = document.createElement("div"); h.className = "day"; h.textContent = g[1]; list.appendChild(h);
+      items.forEach(function (p) {
+        var n = personHits(p).length;
+        var d = document.createElement("div"); d.className = "person";
+        var nm = document.createElement("span"); nm.className = "n"; nm.textContent = p.name;
+        var c = document.createElement("span"); c.className = "c"; c.textContent = n + " cümle";
+        d.appendChild(nm); d.appendChild(c);
+        d.addEventListener("click", function () { openPersonId = p.id; render(); window.scrollTo(0, 0); });
+        list.appendChild(d);
+      });
+    });
+  }
+
+  function renderPerson(p) {
+    var hits = personHits(p);
+    $("info").textContent = hits.length ? hits.length + " cümle · eskiden yeniye" : "";
+    var list = $("list"); list.textContent = "";
+    if (!hits.length) {
+      emptyBox(list, "Henüz geçmiyor", "Yazılarında “" + p.name + "” geçince cümleler burada görünür.");
+      return;
+    }
+    hits.forEach(function (h) {
+      var c = document.createElement("div"); c.className = "entry";
+      var w = document.createElement("div"); w.className = "when";
+      w.textContent = shortDate(h.entry.date) + (h.entry.time ? " · " + h.entry.time : "") + " — " + entryTitle(h.entry).t;
+      var s = document.createElement("div"); s.className = "sent";
+      appendRanges(s, h.sentence, h.ranges);
+      c.appendChild(w); c.appendChild(s);
+      c.addEventListener("click", function () { openEntry(h.entry.id); });
+      list.appendChild(c);
+    });
+  }
+
+  /* ---------- pencere yerleşimi (klavye açılınca kaydet düğmesi görünür kalsın) ---------- */
+  function fitWraps() {
+    var vv = window.visualViewport;
+    document.querySelectorAll(".wrap").forEach(function (w) {
+      if (vv) { w.style.top = vv.offsetTop + "px"; w.style.height = vv.height + "px"; w.style.bottom = "auto"; }
+    });
+  }
+  if (window.visualViewport) {
+    visualViewport.addEventListener("resize", fitWraps);
+    visualViewport.addEventListener("scroll", fitWraps);
+  }
+
+  /* ---------- medya arayüzü ---------- */
+  function renderDraft() {
+    var box = $("mediaBox"); box.textContent = "";
+    draft.forEach(function (m) {
+      var t = document.createElement("div"); t.className = "thumb" + (m.kind === "video" ? " vid" : "");
+      var src = mediaSrc(m);
+      if (src) {
+        var el = document.createElement(m.kind === "video" ? "video" : "img");
+        if (m.kind === "video") { el.muted = true; el.preload = "metadata"; el.setAttribute("playsinline", ""); el.src = src + "#t=0.1"; }
+        else el.src = src;
+        t.appendChild(el);
+      }
+      var rm = document.createElement("button"); rm.className = "rm"; rm.textContent = "×"; rm.setAttribute("aria-label", "Kaldır");
+      rm.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        draft = draft.filter(function (x) { return x.id !== m.id; });
+        renderDraft();
+      });
+      t.appendChild(rm);
+      t.addEventListener("click", function () { openLightbox(m); });
+      box.appendChild(t);
+    });
+    var add = document.createElement("label"); add.className = "addtile"; add.setAttribute("for", "file");
+    add.setAttribute("aria-label", "Fotoğraf veya video ekle");
+    add.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg><span>Ekle</span>';
+    box.appendChild(add);
+  }
+  function openLightbox(m) {
+    var src = mediaSrc(m); if (!src) return;
+    var lb = $("lb");
+    var old = lb.querySelector("img,video"); if (old) old.remove();
+    var el = document.createElement(m.kind === "video" ? "video" : "img");
+    el.src = src;
+    if (m.kind === "video") { el.controls = true; el.setAttribute("playsinline", ""); }
+    lb.insertBefore(el, $("lbClose"));
+    lb.classList.add("open");
+  }
+  function closeLightbox() {
+    var lb = $("lb"), v = lb.querySelector("video"); if (v) v.pause();
+    var old = lb.querySelector("img,video"); if (old) old.remove();
+    lb.classList.remove("open");
+  }
+  async function prepImage(file) {
+    if (file.type === "image/gif") return file;
+    try {
+      var bmp = await createImageBitmap(file);
+      var s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+      var c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(bmp.width * s)); c.height = Math.max(1, Math.round(bmp.height * s));
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      if (bmp.close) bmp.close();
+      var blob = await new Promise(function (r) { c.toBlob(r, "image/jpeg", 0.82); });
+      return blob || file;
+    } catch (e) { return file; }
+  }
+  async function addFiles(files) {
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
+      var isImg = /^image\//.test(f.type), isVid = /^video\//.test(f.type);
+      if (!isImg && !isVid) { toast("Sadece görsel ve video eklenebilir"); continue; }
+      var blob = isImg ? await prepImage(f) : f;
+      if (blob.size > MAX_BYTES) { toast((isVid ? "Video" : "Görsel") + " çok büyük (en fazla 500 MB)"); continue; }
+      var m = { id: newId(), kind: isImg ? "image" : "video", name: f.name || "" };
+      await blobPut(m.id, blob);
+      urlCache[m.id] = URL.createObjectURL(blob);
+      draft.push(m); added[m.id] = true;
+      renderDraft();
+    }
+  }
+
+  /* ---------- yazı penceresi ---------- */
+  function resetDel(id, label) { var d = $(id); d.classList.remove("sure"); d.textContent = label; }
+  async function openEntry(id) {
+    editingId = id || null;
+    var e = id && entries.filter(function (x) { return x.id === id; })[0];
+    $("eHead").textContent = e ? "Yazıyı düzenle" : "Yeni yazı";
+    $("date").value = e ? e.date : todayStr();
+    $("title").value = e ? (e.title || "") : "";
+    $("text").value = e ? e.text : "";
+    $("eDel").style.display = e ? "block" : "none";
+    resetDel("eDel", "Yazıyı sil");
+    draft = e && e.media ? e.media.slice() : [];
+    added = {};
+    await Promise.all(draft.map(ensureUrl));
+    renderDraft();
+    $("eWrap").classList.add("open");
+    fitWraps();
+    if (!e) setTimeout(function () { $("title").focus(); }, 50);
+  }
+  function closeEntry(keepAdded) {
+    if (!keepAdded) {                       // vazgeçilirse bu oturumda eklenen medya silinir
+      draft.forEach(function (m) { if (added[m.id]) dropMedia(m); });
+    }
+    draft = []; added = {};
+    $("eWrap").classList.remove("open"); editingId = null;
+  }
+  function saveEntry() {
+    try {
+      var title = $("title").value.trim(), text = $("text").value.trim();
+      if (!title && !text && !draft.length) { toast("Başlık veya yazı ekle"); $("title").focus(); return; }
+      var date = $("date").value || todayStr();
+      var media = draft.slice();
+      if (editingId) {
+        var old = entries.filter(function (e) { return e.id === editingId; })[0];
+        if (old) (old.media || []).forEach(function (m) {
+          if (!media.some(function (x) { return x.id === m.id; })) dropMedia(m);
+        });
+        entries = entries.map(function (e) {
+          return e.id === editingId ? { id: e.id, date: date, time: e.time || nowTime(), title: title, text: text, media: media } : e;
+        });
+      } else {
+        entries.push({ id: newId(), date: date, time: nowTime(), title: title, text: text, media: media });
+      }
+      persist(); closeEntry(true); render(); toast("Kaydedildi");
+    } catch (err) {
+      toast("Kaydedilemedi: " + (err && err.message ? err.message : "bilinmeyen hata"));
+    }
+  }
+  function delEntry() {
+    var b = $("eDel");
+    if (!b.classList.contains("sure")) { b.classList.add("sure"); b.textContent = "Emin misin?"; return; }
+    var old = entries.filter(function (e) { return e.id === editingId; })[0];
+    if (old) (old.media || []).forEach(dropMedia);
+    deleted.push(editingId);
+    entries = entries.filter(function (e) { return e.id !== editingId; });
+    persist(); closeEntry(true); render();
+  }
+
+  /* ---------- kişi / nesne penceresi ---------- */
+  function setKind(k) {
+    pKind = k;
+    document.querySelectorAll(".seg button").forEach(function (b) { b.classList.toggle("on", b.dataset.kind === k); });
+  }
+  function openPerson(id) {
+    editingPid = id || null;
+    var p = id && people.filter(function (x) { return x.id === id; })[0];
+    $("pHead").textContent = p ? "Düzenle" : "Yeni kişi / nesne";
+    $("pName").value = p ? p.name : "";
+    setKind(p ? (p.kind || "kişi") : "kişi");
+    $("pDel").style.display = p ? "block" : "none";
+    resetDel("pDel", "Sil");
+    $("pWrap").classList.add("open");
+    fitWraps();
+    if (!p) setTimeout(function () { $("pName").focus(); }, 50);
+  }
+  function closePerson() { $("pWrap").classList.remove("open"); editingPid = null; }
+  function savePerson() {
+    try {
+      var name = $("pName").value.trim();
+      if (!name) { toast("Bir ad yaz"); $("pName").focus(); return; }
+      if (editingPid) {
+        people = people.map(function (p) { return p.id === editingPid ? { id: p.id, name: name, kind: pKind } : p; });
+      } else {
+        people.push({ id: newId(), name: name, kind: pKind });
+      }
+      persist(); closePerson(); render(); toast("Kaydedildi");
+    } catch (err) {
+      toast("Kaydedilemedi: " + (err && err.message ? err.message : "bilinmeyen hata"));
+    }
+  }
+  function delPerson() {
+    var b = $("pDel");
+    if (!b.classList.contains("sure")) { b.classList.add("sure"); b.textContent = "Emin misin?"; return; }
+    deleted.push(editingPid);
+    people = people.filter(function (p) { return p.id !== editingPid; });
+    if (openPersonId === editingPid) openPersonId = null;
+    persist(); closePerson(); render();
+  }
+
+  /* ---------- olaylar ---------- */
+  $("fab").addEventListener("click", function () { if (tab === "j") openEntry(null); else openPerson(null); });
+  document.querySelectorAll("#tabs button").forEach(function (b) {
+    b.addEventListener("click", function () { tab = b.dataset.tab; openPersonId = null; render(); window.scrollTo(0, 0); });
+  });
+  $("back").addEventListener("click", function () { openPersonId = null; render(); });
+  $("editPerson").addEventListener("click", function () { openPerson(openPersonId); });
+  $("eCancel").addEventListener("click", function () { closeEntry(false); });
+  $("eSave").addEventListener("click", saveEntry);
+  $("eDel").addEventListener("click", delEntry);
+  $("pCancel").addEventListener("click", closePerson);
+  $("pSave").addEventListener("click", savePerson);
+  $("pDel").addEventListener("click", delPerson);
+  $("file").addEventListener("change", function (ev) {
+    var files = Array.prototype.slice.call(ev.target.files || []);
+    ev.target.value = "";
+    if (files.length) addFiles(files);
+  });
+  $("lbClose").addEventListener("click", closeLightbox);
+  $("bk").addEventListener("click", openBackup);
+  $("bClose").addEventListener("click", closeBackup);
+  $("bWrap").addEventListener("click", function (ev) { if (ev.target === $("bWrap")) closeBackup(); });
+  $("bFile").addEventListener("click", async function () {
+    toast("Yedek hazırlanıyor…");
+    try { var d = new Date(); download("gunluk-yedek-" + todayStr() + ".json", await fileBackup()); toast("Yedek dosyası indirildi"); }
+    catch (e) { toast("Yedek alınamadı: " + (e && e.message ? e.message : "hata")); }
+  });
+  $("bCopy").addEventListener("click", async function () { toast((await copyText(textBackup())) ? "Kopyalandı" : "Kopyalanamadı"); });
+  $("bImport").addEventListener("click", function () { var t = $("bText").value.trim(); if (t) importBackup(t); else toast("Önce yedek metnini yapıştır"); });
+  $("bPick").addEventListener("change", function (ev) {
+    var f = ev.target.files && ev.target.files[0]; ev.target.value = ""; if (!f) return;
+    var r = new FileReader(); r.onload = function () { importBackup(String(r.result)); }; r.readAsText(f);
+  });
+  document.querySelectorAll(".seg button").forEach(function (b) { b.addEventListener("click", function () { setKind(b.dataset.kind); }); });
+  $("eWrap").addEventListener("click", function (ev) { if (ev.target === $("eWrap")) closeEntry(false); });
+  $("pWrap").addEventListener("click", function (ev) { if (ev.target === $("pWrap")) closePerson(); });
+  $("q").addEventListener("input", render);
+  $("clear").addEventListener("click", function () { $("q").value = ""; render(); $("q").focus(); });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") { closeLightbox(); closeBackup(); if ($("eWrap").classList.contains("open")) closeEntry(false); closePerson(); }
+  });
+
+  var local = readLocal();
+  if (local) { entries = cleanEntries(local.entries); people = cleanPeople(local.people); deleted = Array.isArray(local.deleted) ? local.deleted : []; }
+  render();
+  setStatus("Bu telefonda saklanıyor");
+  loadIdbCopy();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  try { if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {}
+})();
+</script>
+</body>
+</html>
